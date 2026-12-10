@@ -62,10 +62,10 @@ def seed_database_if_empty() -> None:
 
         now = now_iso()
         demo_users = [
-            ("STU2026101", "Aarav Mehta", "aarav@campus.edu", generate_password_hash("student123"), "Computer Science", "+91-98100-11223", "student", 1),
-            ("STU2026102", "Priya Nair", "priya@campus.edu", generate_password_hash("student123"), "Electronics & Comm.", "+91-98100-44556", "student", 1),
-            ("STU2026103", "Rohan Verma", "rohan@campus.edu", generate_password_hash("student123"), "Mechanical Eng.", "+91-98100-77889", "student", 1),
-            ("ADM2026001", "Inspector Maya Rao", "admin@findora.edu", generate_password_hash("admin123"), "Campus Security & AI Ops", "+91-98100-00001", "admin", 1),
+            ("STU2026101", "Aarav Mehta", "aarav@campus.edu", generate_password_hash("student123", method="pbkdf2:sha256"), "Computer Science", "+91-98100-11223", "student", 1),
+            ("STU2026102", "Priya Nair", "priya@campus.edu", generate_password_hash("student123", method="pbkdf2:sha256"), "Electronics & Comm.", "+91-98100-44556", "student", 1),
+            ("STU2026103", "Rohan Verma", "rohan@campus.edu", generate_password_hash("student123", method="pbkdf2:sha256"), "Mechanical Eng.", "+91-98100-77889", "student", 1),
+            ("ADM2026001", "Inspector Maya Rao", "admin@findora.edu", generate_password_hash("admin123", method="pbkdf2:sha256"), "Campus Security & AI Ops", "+91-98100-00001", "admin", 1),
         ]
         conn.executemany(
             """

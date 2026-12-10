@@ -405,21 +405,26 @@
       <form id="loginForm" class="stack-form">
         <div class="field">
           <label for="loginEmail">Campus Email</label>
-          <input type="email" id="loginEmail" required placeholder="student@campus.edu" />
+          <input type="email" id="loginEmail" name="email" autocomplete="email" required placeholder="aarav@campus.edu" />
         </div>
         <div class="field">
           <label for="loginPassword">Password</label>
-          <input type="password" id="loginPassword" required placeholder="••••••" />
+          <input type="password" id="loginPassword" name="password" autocomplete="current-password" required placeholder="••••••" />
         </div>
         <button type="submit" class="btn btn-primary btn-full">Sign In</button>
         <div class="demo-box">
           <span class="demo-pill">DEMO MODE</span>
-          <p class="small-text muted">Instant hackathon presets (password: <code>student123</code> / <code>admin123</code>):</p>
+          <p class="small-text muted" style="margin:4px 0;">
+            Sample accounts: <code>aarav@campus.edu</code> / <code>priya@campus.edu</code> (<code>student123</code>) &bull; Admin: <code>admin@findora.edu</code> (<code>admin123</code>)
+          </p>
           <div class="demo-btn-row">
             <button type="button" class="btn btn-xs btn-glass demo-switch" data-preset="aarav">Aarav (Student)</button>
             <button type="button" class="btn btn-xs btn-glass demo-switch" data-preset="priya">Priya (Student)</button>
             <button type="button" class="btn btn-xs btn-glass demo-switch" data-preset="admin">Admin</button>
           </div>
+          <p id="ephemeralAuthNotice" class="small-text muted hidden" style="margin:6px 0 0;">
+            Note: Running in serverless demo mode without an external database. Newly registered accounts persist in this browser via signed hash-only tokens (no plain-text passwords stored).
+          </p>
         </div>
       </form>
 
@@ -427,30 +432,30 @@
         <div class="form-row">
           <div class="field">
             <label for="regStudentId">Student ID</label>
-            <input type="text" id="regStudentId" required placeholder="e.g. STU2026204" />
+            <input type="text" id="regStudentId" name="student_id" required placeholder="e.g. STU2026204" />
           </div>
           <div class="field">
             <label for="regFullName">Full Name</label>
-            <input type="text" id="regFullName" required placeholder="Your full name" />
+            <input type="text" id="regFullName" name="full_name" autocomplete="name" required placeholder="Your full name" />
           </div>
         </div>
         <div class="field">
           <label for="regEmail">Campus Email</label>
-          <input type="email" id="regEmail" required placeholder="you@campus.edu" />
+          <input type="email" id="regEmail" name="email" autocomplete="email" required placeholder="you@campus.edu" />
         </div>
         <div class="form-row">
           <div class="field">
             <label for="regDepartment">Department / Year</label>
-            <input type="text" id="regDepartment" placeholder="e.g. Computer Science" />
+            <input type="text" id="regDepartment" name="department" placeholder="e.g. Computer Science" />
           </div>
           <div class="field">
             <label for="regPhone">Phone (Protected)</label>
-            <input type="text" id="regPhone" placeholder="+91-98xxx-xxxxx" />
+            <input type="text" id="regPhone" name="phone" placeholder="+91-98xxx-xxxxx" />
           </div>
         </div>
         <div class="field">
           <label for="regPassword">Password (min 6 chars)</label>
-          <input type="password" id="regPassword" required minlength="6" />
+          <input type="password" id="regPassword" name="password" autocomplete="new-password" required minlength="6" />
         </div>
         <button type="submit" class="btn btn-cyan btn-full">Create Student Account</button>
       </form>

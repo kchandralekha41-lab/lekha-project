@@ -3,6 +3,7 @@ import os
 import uuid
 from functools import wraps
 from flask import Flask, jsonify, render_template, request, send_from_directory, session
+from itsdangerous import BadSignature, URLSafeSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import config
@@ -53,6 +54,68 @@ def _allowed_file(filename: str) -> bool:
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
 
 
+def _token_serializer() -> URLSafeSerializer:
+    return URLSafeSerializer(app.config["SECRET_KEY"], salt="findora-demo-auth-v1")
+
+
+def _create_demo_auth_token(user_row: dict) -> str:
+    """Create a server-signed token holding ONLY hashed credentials (never plain-text password)."""
+    payload = {
+        "student_id": user_row["student_id"],
+        "full_name": user_row["full_name"],
+        "email": user_row["email"],
+        "password_hash": user_row["password_hash"],
+        "department": user_row.get("department", ""),
+        "phone": user_row.get("phone", ""),
+        "role": user_row.get("role", "student"),
+        "is_demo": user_row.get("is_demo", 0),
+        "created_at": user_row.get("created_at", now_iso()),
+    }
+    return _token_serializer().dumps(payload)
+
+
+def _verify_demo_auth_token(token: str) -> dict | None:
+    if not token or not isinstance(token, str):
+        return None
+    try:
+        data = _token_serializer().loads(token)
+        if isinstance(data, dict) and data.get("email") and data.get("password_hash"):
+            return data
+    except BadSignature:
+        return None
+    return None
+
+
+def _rehydrate_user_from_payload(conn, payload: dict) -> dict | None:
+    """Restore a signed user record into an ephemeral serverless SQLite instance."""
+    existing = conn.execute("SELECT * FROM users WHERE email = ?", (payload["email"],)).fetchone()
+    if existing:
+        return dict(existing)
+    sid = payload["student_id"]
+    if conn.execute("SELECT id FROM users WHERE student_id = ?", (sid,)).fetchone():
+        sid = f"{sid}_{uuid.uuid4().hex[:4].upper()}"
+    cur = conn.execute(
+        """
+        INSERT INTO users (student_id, full_name, email, password_hash, department, phone, role, is_active, is_demo, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+        """,
+        (
+            sid,
+            payload["full_name"],
+            payload["email"],
+            payload["password_hash"],
+            payload.get("department", ""),
+            payload.get("phone", ""),
+            payload.get("role", "student"),
+            payload.get("is_demo", 0),
+            payload.get("created_at", now_iso()),
+        ),
+    )
+    conn.commit()
+    row = conn.execute("SELECT * FROM users WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return dict(row) if row else None
+
+
 def current_user_row(conn=None):
     uid = session.get("user_id")
     if not uid:
@@ -66,6 +129,20 @@ def current_user_row(conn=None):
             "SELECT id, student_id, full_name, email, department, phone, role, is_active, is_demo, created_at FROM users WHERE id = ?",
             (uid,),
         ).fetchone()
+
+        # Guard against ephemeral serverless container resets where user_id is missing or shifted
+        sess_email = session.get("user_email")
+        if (not row or (sess_email and row["email"] != sess_email)) and session.get("demo_auth_token"):
+            payload = _verify_demo_auth_token(session.get("demo_auth_token"))
+            if payload and (not sess_email or payload["email"] == sess_email):
+                restored = _rehydrate_user_from_payload(conn, payload)
+                if restored:
+                    session["user_id"] = restored["id"]
+                    row = conn.execute(
+                        "SELECT id, student_id, full_name, email, department, phone, role, is_active, is_demo, created_at FROM users WHERE id = ?",
+                        (restored["id"],),
+                    ).fetchone()
+
         if not row or not row["is_active"]:
             session.clear()
             return None
@@ -181,6 +258,7 @@ def api_bootstrap():
         return jsonify(
             {
                 "user": user,
+                "ephemeral_storage": config.IS_SERVERLESS,
                 "categories": CATEGORIES,
                 "campus_zones": CAMPUS_ZONES,
                 "recovery_stages": RECOVERY_STAGES,
@@ -222,12 +300,13 @@ def api_register():
             return jsonify({"error": "An account with this email or Student ID already exists."}), 409
 
         now = now_iso()
+        pw_hash = generate_password_hash(password, method="pbkdf2:sha256")
         cur = conn.execute(
             """
             INSERT INTO users (student_id, full_name, email, password_hash, department, phone, role, is_active, is_demo, created_at)
             VALUES (?, ?, ?, ?, ?, ?, 'student', 1, 0, ?)
             """,
-            (student_id, full_name, email, generate_password_hash(password), department, phone, now),
+            (student_id, full_name, email, pw_hash, department, phone, now),
         )
         uid = cur.lastrowid
         recovery_coordinator.send_notification(
@@ -239,9 +318,21 @@ def api_register():
         )
         conn.commit()
 
+        full_row = dict(conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
+        demo_token = _create_demo_auth_token(full_row)
+
         session["user_id"] = uid
+        session["user_email"] = email
+        session["demo_auth_token"] = demo_token
         user = current_user_row(conn)
-        return jsonify({"message": "Registration successful!", "user": user}), 201
+        return jsonify(
+            {
+                "message": "Registration successful!",
+                "user": user,
+                "demo_auth_token": demo_token,
+                "ephemeral_storage": config.IS_SERVERLESS,
+            }
+        ), 201
     finally:
         conn.close()
 
@@ -251,6 +342,7 @@ def api_login():
     data = request.get_json(silent=True) or {}
     email = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
+    demo_token = data.get("demo_auth_token") or ""
 
     if not email or not password:
         return jsonify({"error": "Email and password are required."}), 400
@@ -258,14 +350,36 @@ def api_login():
     conn = get_db()
     try:
         row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
-        if not row or not check_password_hash(row["password_hash"], password):
-            return jsonify({"error": "Invalid email or password."}), 401
-        if not row["is_active"]:
+        if row:
+            row_dict = dict(row)
+            if not check_password_hash(row_dict["password_hash"], password):
+                return jsonify({"error": "Invalid email or password."}), 401
+        else:
+            # In ephemeral serverless environments (no external DB), verify signed hash-only continuity token
+            payload = _verify_demo_auth_token(demo_token)
+            if not payload or payload.get("email") != email:
+                return jsonify({"error": "Invalid email or password."}), 401
+            if not check_password_hash(payload["password_hash"], password):
+                return jsonify({"error": "Invalid email or password."}), 401
+            row_dict = _rehydrate_user_from_payload(conn, payload)
+            if not row_dict:
+                return jsonify({"error": "Invalid email or password."}), 401
+
+        if not row_dict["is_active"]:
             return jsonify({"error": "This account has been deactivated by an administrator."}), 403
 
-        session["user_id"] = row["id"]
+        refreshed_token = _create_demo_auth_token(row_dict)
+        session["user_id"] = row_dict["id"]
+        session["user_email"] = row_dict["email"]
+        session["demo_auth_token"] = refreshed_token
         user = current_user_row(conn)
-        return jsonify({"message": f"Welcome back, {user['full_name']}!", "user": user})
+        return jsonify(
+            {
+                "message": f"Welcome back, {user['full_name']}!",
+                "user": user,
+                "demo_auth_token": refreshed_token,
+            }
+        )
     finally:
         conn.close()
 
@@ -289,7 +403,10 @@ def api_demo_login():
         row = conn.execute("SELECT * FROM users WHERE email = ? AND is_demo = 1", (target_email,)).fetchone()
         if not row:
             return jsonify({"error": "Demo account not available."}), 404
-        session["user_id"] = row["id"]
+        row_dict = dict(row)
+        session["user_id"] = row_dict["id"]
+        session["user_email"] = row_dict["email"]
+        session["demo_auth_token"] = _create_demo_auth_token(row_dict)
         user = current_user_row(conn)
         return jsonify({"message": f"Demo Mode active: signed in as {user['full_name']}", "user": user})
     finally:
@@ -328,7 +445,7 @@ def api_profile(user):
                 return jsonify({"error": "Current password is incorrect."}), 400
             conn.execute(
                 "UPDATE users SET full_name = ?, department = ?, phone = ?, password_hash = ? WHERE id = ?",
-                (full_name, department, phone, generate_password_hash(new_pw), user["id"]),
+                (full_name, department, phone, generate_password_hash(new_pw, method="pbkdf2:sha256"), user["id"]),
             )
         else:
             conn.execute(
@@ -336,8 +453,17 @@ def api_profile(user):
                 (full_name, department, phone, user["id"]),
             )
         conn.commit()
+        full_row = dict(conn.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone())
+        refreshed_token = _create_demo_auth_token(full_row)
+        session["demo_auth_token"] = refreshed_token
         updated = current_user_row(conn)
-        return jsonify({"message": "Profile updated successfully.", "user": updated})
+        return jsonify(
+            {
+                "message": "Profile updated successfully.",
+                "user": updated,
+                "demo_auth_token": refreshed_token,
+            }
+        )
     finally:
         conn.close()
 

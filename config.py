@@ -81,9 +81,9 @@ def get_secret_key() -> str:
     if IS_SERVERLESS:
         seed_src = "|".join(
             [
-                os.environ.get("VERCEL_PROJECT_ID", "findora"),
-                os.environ.get("VERCEL_GIT_COMMIT_SHA", "local"),
-                os.environ.get("VERCEL_URL", "findora-app"),
+                os.environ.get("VERCEL_PROJECT_ID", "findora-project"),
+                os.environ.get("VERCEL_GIT_COMMIT_SHA", "findora-commit"),
+                "findora-serverless-key-v1",
             ]
         )
         return hashlib.sha256(seed_src.encode("utf-8")).hexdigest()

@@ -112,6 +112,28 @@ window.FINDORA = {
     this.openModal("authModal");
   },
 
+  saveDemoAuthToken(email, token) {
+    if (!email || !token) return;
+    try {
+      const key = "findora_demo_tokens";
+      const map = JSON.parse(localStorage.getItem(key) || "{}");
+      map[email.trim().toLowerCase()] = token;
+      localStorage.setItem(key, JSON.stringify(map));
+    } catch {
+      /* ignore storage errors */
+    }
+  },
+
+  getDemoAuthToken(email) {
+    if (!email) return "";
+    try {
+      const map = JSON.parse(localStorage.getItem("findora_demo_tokens") || "{}");
+      return map[email.trim().toLowerCase()] || "";
+    } catch {
+      return "";
+    }
+  },
+
   syncAuthUI() {
     const u = this.state.user;
     const isAuth = Boolean(u);
@@ -149,10 +171,14 @@ window.FINDORA = {
     try {
       const data = await this.api("/api/bootstrap");
       this.state.user = data.user;
+      this.state.ephemeralStorage = Boolean(data.ephemeral_storage);
       this.state.categories = data.categories;
       this.state.campusZones = data.campus_zones;
       this.state.recoveryStages = data.recovery_stages;
       this.state.stats = data.stats;
+
+      const notice = document.getElementById("ephemeralAuthNotice");
+      if (notice) notice.classList.toggle("hidden", !this.state.ephemeralStorage);
 
       this.populateDropdowns();
       this.renderStats();
@@ -290,13 +316,19 @@ document.addEventListener("DOMContentLoaded", () => {
     e.preventDefault();
     try {
       F.setLoading(true, "Verifying student credentials...");
+      const email = document.getElementById("loginEmail").value.trim().toLowerCase();
+      const password = document.getElementById("loginPassword").value;
       const res = await F.api("/api/auth/login", {
         method: "POST",
         body: {
-          email: document.getElementById("loginEmail").value,
-          password: document.getElementById("loginPassword").value,
+          email,
+          password,
+          demo_auth_token: F.getDemoAuthToken(email),
         },
       });
+      if (res.demo_auth_token && res.user) {
+        F.saveDemoAuthToken(res.user.email, res.demo_auth_token);
+      }
       F.closeModal("authModal");
       F.toast(res.message, "success");
       await F.bootstrap();
@@ -312,17 +344,21 @@ document.addEventListener("DOMContentLoaded", () => {
     e.preventDefault();
     try {
       F.setLoading(true, "Creating FINDORA Detective profile...");
+      const email = document.getElementById("regEmail").value.trim().toLowerCase();
       const res = await F.api("/api/auth/register", {
         method: "POST",
         body: {
-          student_id: document.getElementById("regStudentId").value,
-          full_name: document.getElementById("regFullName").value,
-          email: document.getElementById("regEmail").value,
-          department: document.getElementById("regDepartment").value,
-          phone: document.getElementById("regPhone").value,
+          student_id: document.getElementById("regStudentId").value.trim().toUpperCase(),
+          full_name: document.getElementById("regFullName").value.trim(),
+          email,
+          department: document.getElementById("regDepartment").value.trim(),
+          phone: document.getElementById("regPhone").value.trim(),
           password: document.getElementById("regPassword").value,
         },
       });
+      if (res.demo_auth_token && res.user) {
+        F.saveDemoAuthToken(res.user.email, res.demo_auth_token);
+      }
       F.closeModal("authModal");
       F.toast(res.message, "success");
       await F.bootstrap();

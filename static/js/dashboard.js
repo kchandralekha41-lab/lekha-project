@@ -881,6 +881,9 @@
           },
         });
         F.state.user = res.user;
+        if (res.demo_auth_token && res.user) {
+          F.saveDemoAuthToken(res.user.email, res.demo_auth_token);
+        }
         F.syncAuthUI();
         F.toast(res.message, "success");
       } catch (err) {
