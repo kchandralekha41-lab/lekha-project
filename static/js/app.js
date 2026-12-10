@@ -104,7 +104,7 @@ window.FINDORA = {
 
   openAuthModal(tab = "login") {
     const isReg = tab === "register";
-    document.getElementById("authModalTitle").textContent = isReg ? "Student Registration" : "Sign In to FINDORA";
+    document.getElementById("authModalTitle").textContent = isReg ? "Create FINDORA Account" : "Sign In to FINDORA";
     document.getElementById("tabLoginBtn").classList.toggle("active", !isReg);
     document.getElementById("tabRegisterBtn").classList.toggle("active", isReg);
     document.getElementById("loginForm").classList.toggle("hidden", isReg);
@@ -139,16 +139,15 @@ window.FINDORA = {
     const isAuth = Boolean(u);
     const isAdmin = isAuth && u.role === "admin";
 
-    document.getElementById("authGuestControls").classList.toggle("hidden", isAuth);
-    document.getElementById("authUserControls").classList.toggle("hidden", !isAuth);
-    document.getElementById("heroDemoBar").classList.toggle("hidden", isAuth);
-    document.getElementById("demoModeBanner").classList.toggle("hidden", !(isAuth && u.is_demo));
+    document.getElementById("authGuestControls")?.classList.toggle("hidden", isAuth);
+    document.getElementById("authUserControls")?.classList.toggle("hidden", !isAuth);
 
+    document.querySelectorAll(".guest-only").forEach((el) => el.classList.toggle("hidden", isAuth));
     document.querySelectorAll(".auth-only").forEach((el) => el.classList.toggle("hidden", !isAuth));
     document.querySelectorAll(".admin-only").forEach((el) => el.classList.toggle("hidden", !isAdmin));
 
     if (isAuth) {
-      const initials = (u.full_name || "ST")
+      const initials = (u.full_name || "U")
         .split(/\s+/)
         .map((p) => p[0])
         .join("")
@@ -157,13 +156,10 @@ window.FINDORA = {
       document.getElementById("userAvatarInitials").textContent = initials;
       document.getElementById("userDisplayName").textContent = u.full_name;
       document.getElementById("userDisplayRole").textContent = u.role.toUpperCase();
-      if (u.is_demo) {
-        document.getElementById("demoBannerAccount").textContent = `${u.full_name} (${u.email})`;
-      }
       this.loadNotifications();
     } else {
-      document.getElementById("notifBadge").classList.add("hidden");
-      document.getElementById("notifDrawer").classList.add("hidden");
+      document.getElementById("notifBadge")?.classList.add("hidden");
+      document.getElementById("notifDrawer")?.classList.add("hidden");
     }
   },
 
@@ -306,16 +302,39 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // Auth modals
-  document.getElementById("openLoginBtn").addEventListener("click", () => F.openAuthModal("login"));
-  document.getElementById("openRegisterBtn").addEventListener("click", () => F.openAuthModal("register"));
+  document.getElementById("openLoginBtn")?.addEventListener("click", () => F.openAuthModal("login"));
+  document.getElementById("openRegisterBtn")?.addEventListener("click", () => F.openAuthModal("register"));
+  document.getElementById("heroQuickSignInBtn")?.addEventListener("click", () => F.openAuthModal("login"));
   document.getElementById("tabLoginBtn").addEventListener("click", () => F.openAuthModal("login"));
   document.getElementById("tabRegisterBtn").addEventListener("click", () => F.openAuthModal("register"));
+
+  // Simple Quick Sign In for everyone
+  document.getElementById("quickAccessBtn")?.addEventListener("click", async () => {
+    try {
+      F.setLoading(true, "Signing you in...");
+      const fullName = document.getElementById("quickAccessName")?.value.trim() || "";
+      const res = await F.api("/api/auth/quick-access", {
+        method: "POST",
+        body: { full_name: fullName },
+      });
+      if (res.demo_auth_token && res.user) {
+        F.saveDemoAuthToken(res.user.email, res.demo_auth_token);
+      }
+      F.closeModal("authModal");
+      F.toast(res.message, "success");
+      await F.bootstrap();
+    } catch (err) {
+      F.toast(err.message, "error");
+    } finally {
+      F.setLoading(false);
+    }
+  });
 
   // Login submit
   document.getElementById("loginForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
-      F.setLoading(true, "Verifying student credentials...");
+      F.setLoading(true, "Verifying credentials...");
       const email = document.getElementById("loginEmail").value.trim().toLowerCase();
       const password = document.getElementById("loginPassword").value;
       const res = await F.api("/api/auth/login", {
@@ -343,16 +362,13 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("registerForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
-      F.setLoading(true, "Creating FINDORA Detective profile...");
+      F.setLoading(true, "Creating FINDORA account...");
       const email = document.getElementById("regEmail").value.trim().toLowerCase();
       const res = await F.api("/api/auth/register", {
         method: "POST",
         body: {
-          student_id: document.getElementById("regStudentId").value.trim().toUpperCase(),
           full_name: document.getElementById("regFullName").value.trim(),
           email,
-          department: document.getElementById("regDepartment").value.trim(),
-          phone: document.getElementById("regPhone").value.trim(),
           password: document.getElementById("regPassword").value,
         },
       });

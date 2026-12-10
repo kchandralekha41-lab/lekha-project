@@ -281,12 +281,16 @@ def api_register():
     department = (data.get("department") or "").strip()
     phone = (data.get("phone") or "").strip()
 
-    if len(student_id) < 4 or len(student_id) > 24:
-        return jsonify({"error": "Student ID must be 4–24 characters."}), 400
+    if student_id:
+        if len(student_id) < 4 or len(student_id) > 24:
+            return jsonify({"error": "Account ID must be 4–24 characters."}), 400
+    else:
+        student_id = f"USR-{uuid.uuid4().hex[:6].upper()}"
+
     if len(full_name) < 2:
         return jsonify({"error": "Please enter your full name."}), 400
     if "@" not in email or "." not in email:
-        return jsonify({"error": "Please enter a valid campus email address."}), 400
+        return jsonify({"error": "Please enter a valid email address."}), 400
     if len(password) < 6:
         return jsonify({"error": "Password must be at least 6 characters."}), 400
 
@@ -297,14 +301,14 @@ def api_register():
             (email, student_id),
         ).fetchone()
         if existing:
-            return jsonify({"error": "An account with this email or Student ID already exists."}), 409
+            return jsonify({"error": "An account with this email or Account ID already exists."}), 409
 
         now = now_iso()
         pw_hash = generate_password_hash(password, method="pbkdf2:sha256")
         cur = conn.execute(
             """
             INSERT INTO users (student_id, full_name, email, password_hash, department, phone, role, is_active, is_demo, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, 'student', 1, 0, ?)
+            VALUES (?, ?, ?, ?, ?, ?, 'user', 1, 0, ?)
             """,
             (student_id, full_name, email, pw_hash, department, phone, now),
         )
@@ -313,7 +317,7 @@ def api_register():
             conn,
             uid,
             "Welcome to FINDORA Detective Network",
-            "Your student account is verified. Report lost or found items and let our 4 AI agents track matches.",
+            "Your account is ready. Report lost or found items and let our 4 AI agents track matches.",
             notif_type="info",
         )
         conn.commit()
@@ -327,12 +331,61 @@ def api_register():
         user = current_user_row(conn)
         return jsonify(
             {
-                "message": "Registration successful!",
+                "message": "Account created! Welcome to FINDORA.",
                 "user": user,
                 "demo_auth_token": demo_token,
                 "ephemeral_storage": config.IS_SERVERLESS,
             }
         ), 201
+    finally:
+        conn.close()
+
+
+@app.route("/api/auth/quick-access", methods=["POST"])
+def api_quick_access():
+    """Simple instant sign-in accessible to anyone (creates an isolated guest session)."""
+    data = request.get_json(silent=True) or {}
+    raw_name = (data.get("full_name") or "").strip()
+    full_name = raw_name[:60] if len(raw_name) >= 2 else "Guest User"
+
+    conn = get_db()
+    try:
+        guest_tag = uuid.uuid4().hex[:8].upper()
+        guest_email = f"guest.{guest_tag.lower()}@findora.guest"
+        guest_id = f"GUEST-{guest_tag}"
+        pw_hash = generate_password_hash(uuid.uuid4().hex, method="pbkdf2:sha256")
+        now = now_iso()
+
+        cur = conn.execute(
+            """
+            INSERT INTO users (student_id, full_name, email, password_hash, department, phone, role, is_active, is_demo, created_at)
+            VALUES (?, ?, ?, ?, 'Public Visitor', '', 'user', 1, 1, ?)
+            """,
+            (guest_id, full_name, guest_email, pw_hash, now),
+        )
+        uid = cur.lastrowid
+        recovery_coordinator.send_notification(
+            conn,
+            uid,
+            "Quick Sign-In Active",
+            f"Welcome, {full_name}! You can report lost/found items, inspect AI Case Files, and verify ownership.",
+            notif_type="info",
+        )
+        conn.commit()
+
+        full_row = dict(conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
+        demo_token = _create_demo_auth_token(full_row)
+        session["user_id"] = uid
+        session["user_email"] = guest_email
+        session["demo_auth_token"] = demo_token
+        user = current_user_row(conn)
+        return jsonify(
+            {
+                "message": f"Signed in as {user['full_name']}!",
+                "user": user,
+                "demo_auth_token": demo_token,
+            }
+        )
     finally:
         conn.close()
 

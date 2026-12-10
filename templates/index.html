@@ -65,30 +65,20 @@
 
         <div id="authGuestControls" class="auth-controls">
           <button class="btn btn-ghost btn-sm" id="openLoginBtn">Sign In</button>
-          <button class="btn btn-outline btn-sm" id="openRegisterBtn">Register</button>
+          <button class="btn btn-outline btn-sm" id="openRegisterBtn">Create Account</button>
         </div>
 
         <div id="authUserControls" class="user-chip hidden">
-          <div class="user-avatar" id="userAvatarInitials">ST</div>
+          <div class="user-avatar" id="userAvatarInitials">U</div>
           <div class="user-meta">
-            <span class="user-name" id="userDisplayName">Student</span>
-            <span class="user-role" id="userDisplayRole">STUDENT</span>
+            <span class="user-name" id="userDisplayName">User</span>
+            <span class="user-role" id="userDisplayRole">USER</span>
           </div>
           <button class="btn btn-ghost btn-xs" id="logoutBtn" title="Log Out">Logout</button>
         </div>
       </div>
     </div>
   </header>
-
-  <!-- Demo Mode Indicator Banner (shown only when signed into a Demo Preset) -->
-  <div class="demo-banner hidden" id="demoModeBanner">
-    <span><strong>DEMO MODE:</strong> You are signed in with a sample hackathon account (<span id="demoBannerAccount"></span>). All AI matching &amp; SQLite persistence are real.</span>
-    <div class="demo-switch-group">
-      <button class="btn btn-xs btn-ghost demo-switch" data-preset="aarav">Switch: Aarav (Lost)</button>
-      <button class="btn btn-xs btn-ghost demo-switch" data-preset="priya">Switch: Priya (Found)</button>
-      <button class="btn btn-xs btn-ghost demo-switch" data-preset="admin">Switch: Admin</button>
-    </div>
-  </div>
 
   <!-- Main Workspace -->
   <main class="container">
@@ -113,15 +103,7 @@
             <button class="btn btn-primary btn-lg" id="heroReportLostBtn">Report Lost Item</button>
             <button class="btn btn-cyan btn-lg" id="heroReportFoundBtn">Report Found Item</button>
             <button class="btn btn-outline btn-lg" data-view-jump="cases">Explore Case Files</button>
-          </div>
-
-          <!-- Demo Mode Quick Entry for Judges -->
-          <div class="demo-quickbar" id="heroDemoBar">
-            <span class="demo-pill">DEMO MODE</span>
-            <span class="demo-label">Quick Hackathon Login:</span>
-            <button class="btn btn-xs btn-glass demo-switch" data-preset="aarav">Student A (Aarav)</button>
-            <button class="btn btn-xs btn-glass demo-switch" data-preset="priya">Student B (Priya)</button>
-            <button class="btn btn-xs btn-glass demo-switch" data-preset="admin">Admin Console</button>
+            <button class="btn btn-ghost btn-lg guest-only" id="heroQuickSignInBtn">Quick Sign In</button>
           </div>
         </div>
 
@@ -297,15 +279,15 @@
     <section class="view" id="view-history">
       <div class="history-layout">
         <div class="glass-panel section-card">
-          <h2>Student Profile Management</h2>
+          <h2>Profile Management</h2>
           <form id="profileForm" class="stack-form">
             <div class="form-row">
               <div class="field">
-                <label>Student ID</label>
+                <label>Account ID</label>
                 <input type="text" id="profStudentId" disabled />
               </div>
               <div class="field">
-                <label>Campus Email</label>
+                <label>Email</label>
                 <input type="email" id="profEmail" disabled />
               </div>
             </div>
@@ -315,7 +297,7 @@
                 <input type="text" id="profFullName" required />
               </div>
               <div class="field">
-                <label for="profDepartment">Department / Dorm</label>
+                <label for="profDepartment">Location / Affiliation</label>
                 <input type="text" id="profDepartment" />
               </div>
             </div>
@@ -390,7 +372,7 @@
     <div id="notifList" class="notif-list"></div>
   </aside>
 
-  <!-- MODAL: AUTH (LOGIN / REGISTER) -->
+  <!-- MODAL: AUTH (SIMPLE SIGN IN / CREATE ACCOUNT) -->
   <div class="modal-backdrop hidden" id="authModal">
     <div class="modal glass-panel">
       <div class="modal-head">
@@ -399,65 +381,55 @@
       </div>
       <div class="modal-tabs">
         <button class="tab-btn active" id="tabLoginBtn">Sign In</button>
-        <button class="tab-btn" id="tabRegisterBtn">Student Register</button>
+        <button class="tab-btn" id="tabRegisterBtn">Create Account</button>
+      </div>
+
+      <div class="demo-box" style="margin:0 0 14px;">
+        <span class="demo-pill">INSTANT ACCESS</span>
+        <p class="small-text muted" style="margin:2px 0 6px;">
+          Open to everyone — enter your name (or leave blank) to start reporting &amp; matching immediately:
+        </p>
+        <div style="display:flex;gap:8px;width:100%;flex-wrap:wrap;">
+          <input type="text" id="quickAccessName" placeholder="Your name (optional)" style="flex:1;min-width:150px;" />
+          <button type="button" class="btn btn-cyan btn-sm" id="quickAccessBtn">Quick Sign In</button>
+        </div>
       </div>
 
       <form id="loginForm" class="stack-form">
         <div class="field">
-          <label for="loginEmail">Campus Email</label>
-          <input type="email" id="loginEmail" name="email" autocomplete="email" required placeholder="aarav@campus.edu" />
+          <label for="loginEmail">Email</label>
+          <input type="email" id="loginEmail" name="email" autocomplete="email" required placeholder="you@example.com" />
         </div>
         <div class="field">
           <label for="loginPassword">Password</label>
           <input type="password" id="loginPassword" name="password" autocomplete="current-password" required placeholder="••••••" />
         </div>
-        <button type="submit" class="btn btn-primary btn-full">Sign In</button>
+        <button type="submit" class="btn btn-primary btn-full">Sign In with Email</button>
         <div class="demo-box">
-          <span class="demo-pill">DEMO MODE</span>
-          <p class="small-text muted" style="margin:4px 0;">
-            Sample accounts: <code>aarav@campus.edu</code> / <code>priya@campus.edu</code> (<code>student123</code>) &bull; Admin: <code>admin@findora.edu</code> (<code>admin123</code>)
-          </p>
-          <div class="demo-btn-row">
-            <button type="button" class="btn btn-xs btn-glass demo-switch" data-preset="aarav">Aarav (Student)</button>
-            <button type="button" class="btn btn-xs btn-glass demo-switch" data-preset="priya">Priya (Student)</button>
-            <button type="button" class="btn btn-xs btn-glass demo-switch" data-preset="admin">Admin</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;width:100%;gap:8px;flex-wrap:wrap;">
+            <span class="small-text muted">Admin Console: <code>admin@findora.edu</code> / <code>admin123</code></span>
+            <button type="button" class="btn btn-xs btn-glass demo-switch" data-preset="admin">Admin Sign In</button>
           </div>
-          <p id="ephemeralAuthNotice" class="small-text muted hidden" style="margin:6px 0 0;">
-            Note: Running in serverless demo mode without an external database. Newly registered accounts persist in this browser via signed hash-only tokens (no plain-text passwords stored).
+          <p id="ephemeralAuthNotice" class="small-text muted hidden" style="margin:4px 0 0;">
+            Note: Running in serverless demo mode without an external database. Newly created accounts persist in this browser via signed hash-only tokens.
           </p>
         </div>
       </form>
 
       <form id="registerForm" class="stack-form hidden">
-        <div class="form-row">
-          <div class="field">
-            <label for="regStudentId">Student ID</label>
-            <input type="text" id="regStudentId" name="student_id" required placeholder="e.g. STU2026204" />
-          </div>
-          <div class="field">
-            <label for="regFullName">Full Name</label>
-            <input type="text" id="regFullName" name="full_name" autocomplete="name" required placeholder="Your full name" />
-          </div>
+        <div class="field">
+          <label for="regFullName">Full Name</label>
+          <input type="text" id="regFullName" name="full_name" autocomplete="name" required placeholder="Your full name" />
         </div>
         <div class="field">
-          <label for="regEmail">Campus Email</label>
-          <input type="email" id="regEmail" name="email" autocomplete="email" required placeholder="you@campus.edu" />
-        </div>
-        <div class="form-row">
-          <div class="field">
-            <label for="regDepartment">Department / Year</label>
-            <input type="text" id="regDepartment" name="department" placeholder="e.g. Computer Science" />
-          </div>
-          <div class="field">
-            <label for="regPhone">Phone (Protected)</label>
-            <input type="text" id="regPhone" name="phone" placeholder="+91-98xxx-xxxxx" />
-          </div>
+          <label for="regEmail">Email</label>
+          <input type="email" id="regEmail" name="email" autocomplete="email" required placeholder="you@example.com" />
         </div>
         <div class="field">
           <label for="regPassword">Password (min 6 chars)</label>
-          <input type="password" id="regPassword" name="password" autocomplete="new-password" required minlength="6" />
+          <input type="password" id="regPassword" name="password" autocomplete="new-password" required minlength="6" placeholder="Create a password" />
         </div>
-        <button type="submit" class="btn btn-cyan btn-full">Create Student Account</button>
+        <button type="submit" class="btn btn-cyan btn-full">Create Account</button>
       </form>
     </div>
   </div>
