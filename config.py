@@ -1,10 +1,25 @@
+import hashlib
 import os
 import secrets
+import tempfile
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
-DB_PATH = os.path.join(BASE_DIR, "findora.db")
-UPLOAD_FOLDER = os.path.join(BASE_DIR, "static", "uploads")
-SECRET_KEY_FILE = os.path.join(BASE_DIR, ".secret_key")
+IS_SERVERLESS = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"))
+IS_WRITABLE_ROOT = (not IS_SERVERLESS) and os.access(BASE_DIR, os.W_OK)
+
+DATA_DIR = os.environ.get("FINDORA_DATA_DIR") or (
+    BASE_DIR if IS_WRITABLE_ROOT else os.path.join(tempfile.gettempdir(), "findora_data")
+)
+os.makedirs(DATA_DIR, exist_ok=True)
+
+DB_PATH = os.path.join(DATA_DIR, "findora.db")
+UPLOAD_FOLDER = (
+    os.path.join(BASE_DIR, "static", "uploads")
+    if IS_WRITABLE_ROOT
+    else os.path.join(DATA_DIR, "uploads")
+)
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+SECRET_KEY_FILE = os.path.join(DATA_DIR, ".secret_key")
 
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
 MAX_CONTENT_LENGTH = 5 * 1024 * 1024  # 5 MB max upload
@@ -51,16 +66,31 @@ RECOVERY_STAGES = [
 
 
 def get_secret_key() -> str:
-    """Load secret key from env or local untracked .secret_key file."""
+    """Load secret key from env, writable local file, or deterministic serverless fallback."""
     env_key = os.environ.get("FINDORA_SECRET_KEY")
     if env_key:
         return env_key
     if os.path.exists(SECRET_KEY_FILE):
-        with open(SECRET_KEY_FILE, "r", encoding="utf-8") as f:
-            key = f.read().strip()
-            if key:
-                return key
+        try:
+            with open(SECRET_KEY_FILE, "r", encoding="utf-8") as f:
+                key = f.read().strip()
+                if key:
+                    return key
+        except OSError:
+            pass
+    if IS_SERVERLESS:
+        seed_src = "|".join(
+            [
+                os.environ.get("VERCEL_PROJECT_ID", "findora"),
+                os.environ.get("VERCEL_GIT_COMMIT_SHA", "local"),
+                os.environ.get("VERCEL_URL", "findora-app"),
+            ]
+        )
+        return hashlib.sha256(seed_src.encode("utf-8")).hexdigest()
     key = secrets.token_hex(32)
-    with open(SECRET_KEY_FILE, "w", encoding="utf-8") as f:
-        f.write(key)
+    try:
+        with open(SECRET_KEY_FILE, "w", encoding="utf-8") as f:
+            f.write(key)
+    except OSError:
+        pass
     return key

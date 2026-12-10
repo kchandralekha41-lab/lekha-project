@@ -171,7 +171,7 @@ def seed_database_if_empty() -> None:
         inserted_ids = []
         for rep in sample_reports:
             inv = investigator.investigate(rep)
-            abs_img = os.path.join(os.path.dirname(UPLOAD_FOLDER), rep["image_path"])
+            abs_img = os.path.join(UPLOAD_FOLDER, os.path.basename(rep["image_path"]))
             sig = extract_image_signature(abs_img)
             cur = conn.execute(
                 """

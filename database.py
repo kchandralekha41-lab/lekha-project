@@ -1,6 +1,7 @@
+import os
 import sqlite3
 from datetime import datetime, timezone
-from config import DB_PATH
+import config
 
 
 def now_iso() -> str:
@@ -10,7 +11,8 @@ def now_iso() -> str:
 
 def get_db() -> sqlite3.Connection:
     """Open a SQLite connection with Row factory and foreign keys enabled."""
-    conn = sqlite3.connect(DB_PATH, timeout=15)
+    os.makedirs(os.path.dirname(config.DB_PATH), exist_ok=True)
+    conn = sqlite3.connect(config.DB_PATH, timeout=15)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
     return conn

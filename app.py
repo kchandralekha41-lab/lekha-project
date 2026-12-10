@@ -2,9 +2,10 @@ import json
 import os
 import uuid
 from functools import wraps
-from flask import Flask, jsonify, render_template, request, session
+from flask import Flask, jsonify, render_template, request, send_from_directory, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import config
 from config import (
     ALLOWED_EXTENSIONS,
     CAMPUS_ZONES,
@@ -31,9 +32,21 @@ app.config["SECRET_KEY"] = get_secret_key()
 app.config["MAX_CONTENT_LENGTH"] = MAX_CONTENT_LENGTH
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-init_db()
-seed_database_if_empty()
+
+def ensure_initialized() -> None:
+    """Ensure upload folder, SQLite schema, and seed data exist (safe on cold serverless starts)."""
+    os.makedirs(config.UPLOAD_FOLDER, exist_ok=True)
+    init_db()
+    seed_database_if_empty()
+
+
+ensure_initialized()
+
+
+@app.before_request
+def _ensure_ready_on_request():
+    if not os.path.exists(config.DB_PATH):
+        ensure_initialized()
 
 
 def _allowed_file(filename: str) -> bool:
@@ -118,7 +131,7 @@ def _sanitize_report(row: dict, viewer: dict | None, expose_contact: bool = Fals
         "event_date": row["event_date"],
         "location_zone": row["location_zone"],
         "location_detail": row["location_detail"],
-        "image_url": f"/static/{row['image_path']}" if row.get("image_path") else "",
+        "image_url": f"/uploads/{os.path.basename(row['image_path'])}" if row.get("image_path") else "",
         "dominant_color": sig.get("dominant_color", ""),
         "dominant_hex": sig.get("dominant_hex", ""),
         "extracted_keywords": tokens.get("tokens", [])[:10],
@@ -136,6 +149,16 @@ def _sanitize_report(row: dict, viewer: dict | None, expose_contact: bool = Fals
         data["reporter_email"] = row.get("reporter_email", "")
         data["reporter_phone"] = row.get("reporter_phone", "")
     return data
+
+
+@app.route("/uploads/<path:filename>")
+def serve_upload(filename):
+    safe_name = os.path.basename(filename)
+    primary = os.path.join(config.UPLOAD_FOLDER, safe_name)
+    if os.path.exists(primary):
+        return send_from_directory(config.UPLOAD_FOLDER, safe_name)
+    fallback_dir = os.path.join(app.root_path, "static", "uploads")
+    return send_from_directory(fallback_dir, safe_name)
 
 
 @app.route("/")
@@ -426,7 +449,7 @@ def api_create_report(user):
         if not _allowed_file(file_obj.filename):
             return jsonify({"error": "Unsupported image format. Please upload PNG, JPG, WEBP, or GIF."}), 400
         fname = f"{payload['report_type']}_{uuid.uuid4().hex[:12]}.jpg"
-        abs_dest = os.path.join(UPLOAD_FOLDER, fname)
+        abs_dest = os.path.join(config.UPLOAD_FOLDER, fname)
         try:
             optimize_and_save_image(file_obj, abs_dest)
             image_rel_path = f"uploads/{fname}"
