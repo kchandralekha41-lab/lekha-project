@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FINDORA — AI-Powered Lost &amp; Found Detective</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <!-- Ambient Background Orbs & Grid -->
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-orb orb-purple" aria-hidden="true"></div>
+  <div class="bg-orb orb-cyan" aria-hidden="true"></div>
+
+  <!-- Top Navigation -->
+  <header class="navbar glass-panel">
+    <div class="nav-inner">
+      <a href="#command" class="brand" id="brandHomeBtn" data-view="command">
+        <svg class="brand-logo" viewBox="0 0 48 48" width="40" height="40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="FINDORA magnifying glass logo">
+          <defs>
+            <linearGradient id="findoraGrad" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#22D3EE" />
+              <stop offset="55%" stop-color="#8B5CF6" />
+              <stop offset="100%" stop-color="#C084FC" />
+            </linearGradient>
+          </defs>
+          <circle cx="21" cy="21" r="14" stroke="url(#findoraGrad)" stroke-width="3.2" fill="rgba(11,19,43,0.78)" />
+          <circle cx="21" cy="21" r="8.5" stroke="#22D3EE" stroke-opacity="0.45" stroke-width="1.3" stroke-dasharray="3 2" />
+          <path d="M21 15.5V26.5M15.5 21H26.5" stroke="#22D3EE" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
+          <circle cx="21" cy="21" r="2.4" fill="#A855F7" />
+          <path d="M31.5 31.5L42 42" stroke="url(#findoraGrad)" stroke-width="4.5" stroke-linecap="round" />
+        </svg>
+        <div class="brand-text">
+          <span class="brand-name">FINDORA</span>
+          <span class="brand-tag">AI DETECTIVE</span>
+        </div>
+      </a>
+
+      <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle navigation">
+        <span></span><span></span><span></span>
+      </button>
+
+      <nav class="nav-links" id="navLinks">
+        <button class="nav-btn active" data-view="command">Command Deck</button>
+        <button class="nav-btn" data-view="cases">Case Files <span class="pill-count" id="navCasesCount">0</span></button>
+        <button class="nav-btn" data-view="agents">AI Agents</button>
+        <button class="nav-btn auth-only hidden" data-view="history">My History &amp; Profile</button>
+        <button class="nav-btn admin-only hidden" data-view="admin">Admin Console</button>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="btn btn-primary btn-sm" id="navReportLostBtn">+ Report Lost</button>
+        <button class="btn btn-cyan btn-sm" id="navReportFoundBtn">+ Report Found</button>
+
+        <button class="icon-btn notif-trigger auth-only hidden" id="notifTriggerBtn" title="Notification Center" aria-label="Notifications">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+            <path d="M13.73 21a2 2 0 01-3.46 0" />
+          </svg>
+          <span class="notif-badge hidden" id="notifBadge">0</span>
+        </button>
+
+        <div id="authGuestControls" class="auth-controls">
+          <button class="btn btn-ghost btn-sm" id="openLoginBtn">Sign In</button>
+          <button class="btn btn-outline btn-sm" id="openRegisterBtn">Register</button>
+        </div>
+
+        <div id="authUserControls" class="user-chip hidden">
+          <div class="user-avatar" id="userAvatarInitials">ST</div>
+          <div class="user-meta">
+            <span class="user-name" id="userDisplayName">Student</span>
+            <span class="user-role" id="userDisplayRole">STUDENT</span>
+          </div>
+          <button class="btn btn-ghost btn-xs" id="logoutBtn" title="Log Out">Logout</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Demo Mode Indicator Banner (shown only when signed into a Demo Preset) -->
+  <div class="demo-banner hidden" id="demoModeBanner">
+    <span><strong>DEMO MODE:</strong> You are signed in with a sample hackathon account (<span id="demoBannerAccount"></span>). All AI matching &amp; SQLite persistence are real.</span>
+    <div class="demo-switch-group">
+      <button class="btn btn-xs btn-ghost demo-switch" data-preset="aarav">Switch: Aarav (Lost)</button>
+      <button class="btn btn-xs btn-ghost demo-switch" data-preset="priya">Switch: Priya (Found)</button>
+      <button class="btn btn-xs btn-ghost demo-switch" data-preset="admin">Switch: Admin</button>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="container">
+
+    <!-- VIEW 1: COMMAND DECK (Landing + Radar + Live Feed) -->
+    <section class="view active" id="view-command">
+      <!-- Hero Section -->
+      <div class="hero glass-panel">
+        <div class="hero-content">
+          <div class="hero-badge">
+            <span class="pulse-dot"></span>
+            4-AGENT AI INVESTIGATION ENGINE ACTIVE
+          </div>
+          <h1>Lost Something? Let AI Find It!</h1>
+          <p class="hero-tagline">Every Lost Item Has a Way Back Home.</p>
+          <p class="hero-desc">
+            FINDORA deploys four collaborating AI agents—<strong>Report Investigator</strong>, <strong>Visual Detective</strong>,
+            <strong>Ownership Verification Agent</strong>, and <strong>Recovery Coordinator</strong>—to match lost &amp; found items
+            using image biometrics, semantic clues, campus radar proximity, and private ownership verification.
+          </p>
+          <div class="hero-cta">
+            <button class="btn btn-primary btn-lg" id="heroReportLostBtn">Report Lost Item</button>
+            <button class="btn btn-cyan btn-lg" id="heroReportFoundBtn">Report Found Item</button>
+            <button class="btn btn-outline btn-lg" data-view-jump="cases">Explore Case Files</button>
+          </div>
+
+          <!-- Demo Mode Quick Entry for Judges -->
+          <div class="demo-quickbar" id="heroDemoBar">
+            <span class="demo-pill">DEMO MODE</span>
+            <span class="demo-label">Quick Hackathon Login:</span>
+            <button class="btn btn-xs btn-glass demo-switch" data-preset="aarav">Student A (Aarav)</button>
+            <button class="btn btn-xs btn-glass demo-switch" data-preset="priya">Student B (Priya)</button>
+            <button class="btn btn-xs btn-glass demo-switch" data-preset="admin">Admin Console</button>
+          </div>
+        </div>
+
+        <div class="hero-stats-grid">
+          <div class="stat-card glass-sub">
+            <span class="stat-label">Total Reports</span>
+            <strong class="stat-value" id="statTotalReports">0</strong>
+            <span class="stat-sub">Indexed in SQLite</span>
+          </div>
+          <div class="stat-card glass-sub">
+            <span class="stat-label">Active Lost</span>
+            <strong class="stat-value text-purple" id="statActiveLost">0</strong>
+            <span class="stat-sub">Searching campus</span>
+          </div>
+          <div class="stat-card glass-sub">
+            <span class="stat-label">Active Found</span>
+            <strong class="stat-value text-cyan" id="statActiveFound">0</strong>
+            <span class="stat-sub">Awaiting owners</span>
+          </div>
+          <div class="stat-card glass-sub">
+            <span class="stat-label">Items Recovered</span>
+            <strong class="stat-value text-emerald" id="statRecovered">0</strong>
+            <span class="stat-sub" id="statCasesSub">0 Case Files</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Campus Lost Item Radar + Live Agent Snapshot -->
+      <div class="radar-grid">
+        <div class="glass-panel radar-card">
+          <div class="section-head">
+            <div>
+              <h2>Campus Lost Item Radar</h2>
+              <p class="muted">Click any campus zone node to filter reports on the live feed below.</p>
+            </div>
+            <button class="btn btn-xs btn-ghost" id="radarResetZoneBtn">All Zones</button>
+          </div>
+          <div class="radar-canvas-wrap">
+            <svg id="campusRadarSvg" viewBox="0 0 760 430" class="radar-svg" role="img" aria-label="Interactive Campus Lost Item Radar">
+              <defs>
+                <radialGradient id="radarSweep" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="rgba(34,211,238,0.20)" />
+                  <stop offset="65%" stop-color="rgba(139,92,246,0.08)" />
+                  <stop offset="100%" stop-color="rgba(11,19,43,0)" />
+                </radialGradient>
+              </defs>
+              <circle cx="380" cy="215" r="195" fill="url(#radarSweep)" stroke="rgba(34,211,238,0.18)" stroke-dasharray="4 4" />
+              <circle cx="380" cy="215" r="130" fill="none" stroke="rgba(139,92,246,0.18)" />
+              <circle cx="380" cy="215" r="65" fill="none" stroke="rgba(34,211,238,0.22)" />
+              <line x1="380" y1="15" x2="380" y2="415" stroke="rgba(148,163,184,0.12)" />
+              <line x1="40" y1="215" x2="720" y2="215" stroke="rgba(148,163,184,0.12)" />
+              <!-- Dynamic zone nodes injected by dashboard.js -->
+              <g id="radarZonesLayer"></g>
+            </svg>
+          </div>
+          <div class="radar-legend">
+            <span><i class="dot dot-lost"></i> High Lost Activity</span>
+            <span><i class="dot dot-found"></i> Found Items Available</span>
+            <span><i class="dot dot-match"></i> Active AI Matches</span>
+          </div>
+        </div>
+
+        <div class="glass-panel mini-agents-card">
+          <div class="section-head">
+            <div>
+              <h2>Live 4-Agent Pulse</h2>
+              <p class="muted">Real-time multi-agent pipeline telemetry</p>
+            </div>
+            <button class="btn btn-xs btn-outline" data-view-jump="agents">Open Panel</button>
+          </div>
+          <div id="miniAgentsList" class="mini-agents-list"></div>
+        </div>
+      </div>
+
+      <!-- Search & Filter Reports Feed -->
+      <div class="glass-panel feed-section">
+        <div class="section-head">
+          <div>
+            <h2>Campus Lost &amp; Found Registry</h2>
+            <p class="muted">Live database reports analyzed by Agent 1 &amp; Agent 2. Personal secrets remain hidden.</p>
+          </div>
+          <span class="result-count" id="feedCountLabel">0 reports</span>
+        </div>
+
+        <div class="filter-bar">
+          <div class="search-box">
+            <input type="text" id="filterSearchInput" placeholder="Search item, color, sticker, brand, report code..." />
+          </div>
+          <select id="filterTypeSelect" aria-label="Filter by report type">
+            <option value="">All Types (Lost &amp; Found)</option>
+            <option value="lost">Lost Items Only</option>
+            <option value="found">Found Items Only</option>
+          </select>
+          <select id="filterCategorySelect" aria-label="Filter by category">
+            <option value="all">All Categories</option>
+          </select>
+          <select id="filterZoneSelect" aria-label="Filter by campus zone">
+            <option value="all">All Campus Zones</option>
+          </select>
+          <select id="filterStatusSelect" aria-label="Filter by status">
+            <option value="all">All Statuses</option>
+            <option value="active">Active</option>
+            <option value="matched">AI Matched</option>
+            <option value="verifying">Verifying Ownership</option>
+            <option value="recovered">Recovered</option>
+          </select>
+          <button class="btn btn-ghost btn-sm" id="clearFiltersBtn">Reset</button>
+        </div>
+
+        <div id="reportsGrid" class="reports-grid"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: DIGITAL DETECTIVE CASE FILES -->
+    <section class="view" id="view-cases">
+      <div class="glass-panel section-card">
+        <div class="section-head">
+          <div>
+            <h1>Digital Detective Case Files</h1>
+            <p class="muted">AI-suggested matches with multi-factor confidence scores, Explainable AI reasoning, Ownership Verification, and Recovery Progress Trackers.</p>
+          </div>
+          <div class="case-filters">
+            <select id="caseStageFilter" aria-label="Filter cases by recovery stage">
+              <option value="all">All Recovery Stages</option>
+              <option value="ai_matched">AI Matched</option>
+              <option value="verification_pending">Verification Pending</option>
+              <option value="verified">Ownership Verified</option>
+              <option value="handover_scheduled">Handover Scheduled</option>
+              <option value="recovered">Recovered</option>
+              <option value="rejected">Declined</option>
+            </select>
+            <label class="toggle-check auth-only hidden">
+              <input type="checkbox" id="caseMineOnly" />
+              <span>My Cases Only</span>
+            </label>
+          </div>
+        </div>
+        <div id="casesList" class="cases-list"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: INTERACTIVE AI INVESTIGATION PANEL -->
+    <section class="view" id="view-agents">
+      <div class="glass-panel section-card">
+        <div class="section-head">
+          <div>
+            <h1>AI Investigation Panel</h1>
+            <p class="muted">Four specialized collaborating agents powering FINDORA's end-to-end recovery intelligence.</p>
+          </div>
+          <button class="btn btn-cyan btn-sm" id="refreshAgentsBtn">Refresh Telemetry</button>
+        </div>
+
+        <div id="agentsGrid" class="agents-grid"></div>
+
+        <div class="workflow-diagram glass-sub">
+          <div class="wf-step"><span>1</span> Report Investigator<small>Validates &amp; Flags</small></div>
+          <div class="wf-arrow">→</div>
+          <div class="wf-step"><span>2</span> Visual Detective<small>Image &amp; Text Match</small></div>
+          <div class="wf-arrow">→</div>
+          <div class="wf-step"><span>3</span> Ownership Agent<small>Private Q&amp;A Check</small></div>
+          <div class="wf-arrow">→</div>
+          <div class="wf-step"><span>4</span> Recovery Coordinator<small>Alerts &amp; Handover</small></div>
+        </div>
+
+        <div class="agent-logs-wrap">
+          <h3>Live Agent Execution Trace</h3>
+          <div id="agentLogsFeed" class="agent-logs-feed"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: MY HISTORY & PROFILE -->
+    <section class="view" id="view-history">
+      <div class="history-layout">
+        <div class="glass-panel section-card">
+          <h2>Student Profile Management</h2>
+          <form id="profileForm" class="stack-form">
+            <div class="form-row">
+              <div class="field">
+                <label>Student ID</label>
+                <input type="text" id="profStudentId" disabled />
+              </div>
+              <div class="field">
+                <label>Campus Email</label>
+                <input type="email" id="profEmail" disabled />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="profFullName">Full Name</label>
+                <input type="text" id="profFullName" required />
+              </div>
+              <div class="field">
+                <label for="profDepartment">Department / Dorm</label>
+                <input type="text" id="profDepartment" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="profPhone">Contact Phone (Protected — only shared after verification)</label>
+              <input type="text" id="profPhone" />
+            </div>
+            <hr class="divider" />
+            <p class="muted small-text">Optional: Change Password</p>
+            <div class="form-row">
+              <div class="field">
+                <label for="profCurrPw">Current Password</label>
+                <input type="password" id="profCurrPw" placeholder="Leave blank to keep current" />
+              </div>
+              <div class="field">
+                <label for="profNewPw">New Password</label>
+                <input type="password" id="profNewPw" placeholder="Min 6 characters" />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Save Profile</button>
+          </form>
+        </div>
+
+        <div class="glass-panel section-card">
+          <div class="section-head">
+            <div>
+              <h2>My Report History</h2>
+              <p class="muted">Track your submitted lost &amp; found items and trigger AI Detective re-scans.</p>
+            </div>
+            <button class="btn btn-xs btn-outline" id="refreshHistoryBtn">Refresh</button>
+          </div>
+          <div id="myReportsList" class="my-reports-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: ADMIN DASHBOARD -->
+    <section class="view" id="view-admin">
+      <div class="glass-panel section-card">
+        <div class="section-head">
+          <div>
+            <h1>Admin Command Console</h1>
+            <p class="muted">Platform analytics, user governance, AI match monitoring, verification approvals, and suspicious report review.</p>
+          </div>
+          <button class="btn btn-cyan btn-sm" id="adminRescanAllBtn">Run Global AI Scan</button>
+        </div>
+
+        <div id="adminStatsGrid" class="admin-stats-grid"></div>
+
+        <div class="admin-tabs">
+          <button class="tab-btn active" data-admin-tab="verifications">Verification Queue</button>
+          <button class="tab-btn" data-admin-tab="reports">All Reports</button>
+          <button class="tab-btn" data-admin-tab="suspicious">Suspicious Reports</button>
+          <button class="tab-btn" data-admin-tab="users">User Management</button>
+          <button class="tab-btn" data-admin-tab="categories">Category Stats</button>
+        </div>
+
+        <div id="adminTabContent" class="admin-tab-content"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- SLIDE-OVER NOTIFICATION CENTER -->
+  <aside class="notif-drawer glass-panel hidden" id="notifDrawer" aria-label="Notification Center">
+    <div class="drawer-head">
+      <h3>Notification Center</h3>
+      <div class="drawer-actions">
+        <button class="btn btn-xs btn-ghost" id="markAllNotifsBtn">Mark all read</button>
+        <button class="btn btn-xs btn-ghost" id="closeNotifDrawerBtn">✕</button>
+      </div>
+    </div>
+    <div id="notifList" class="notif-list"></div>
+  </aside>
+
+  <!-- MODAL: AUTH (LOGIN / REGISTER) -->
+  <div class="modal-backdrop hidden" id="authModal">
+    <div class="modal glass-panel">
+      <div class="modal-head">
+        <h3 id="authModalTitle">Sign In to FINDORA</h3>
+        <button class="icon-close" data-close-modal="authModal">✕</button>
+      </div>
+      <div class="modal-tabs">
+        <button class="tab-btn active" id="tabLoginBtn">Sign In</button>
+        <button class="tab-btn" id="tabRegisterBtn">Student Register</button>
+      </div>
+
+      <form id="loginForm" class="stack-form">
+        <div class="field">
+          <label for="loginEmail">Campus Email</label>
+          <input type="email" id="loginEmail" required placeholder="student@campus.edu" />
+        </div>
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" required placeholder="••••••" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Sign In</button>
+        <div class="demo-box">
+          <span class="demo-pill">DEMO MODE</span>
+          <p class="small-text muted">Instant hackathon presets (password: <code>student123</code> / <code>admin123</code>):</p>
+          <div class="demo-btn-row">
+            <button type="button" class="btn btn-xs btn-glass demo-switch" data-preset="aarav">Aarav (Student)</button>
+            <button type="button" class="btn btn-xs btn-glass demo-switch" data-preset="priya">Priya (Student)</button>
+            <button type="button" class="btn btn-xs btn-glass demo-switch" data-preset="admin">Admin</button>
+          </div>
+        </div>
+      </form>
+
+      <form id="registerForm" class="stack-form hidden">
+        <div class="form-row">
+          <div class="field">
+            <label for="regStudentId">Student ID</label>
+            <input type="text" id="regStudentId" required placeholder="e.g. STU2026204" />
+          </div>
+          <div class="field">
+            <label for="regFullName">Full Name</label>
+            <input type="text" id="regFullName" required placeholder="Your full name" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="regEmail">Campus Email</label>
+          <input type="email" id="regEmail" required placeholder="you@campus.edu" />
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label for="regDepartment">Department / Year</label>
+            <input type="text" id="regDepartment" placeholder="e.g. Computer Science" />
+          </div>
+          <div class="field">
+            <label for="regPhone">Phone (Protected)</label>
+            <input type="text" id="regPhone" placeholder="+91-98xxx-xxxxx" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="regPassword">Password (min 6 chars)</label>
+          <input type="password" id="regPassword" required minlength="6" />
+        </div>
+        <button type="submit" class="btn btn-cyan btn-full">Create Student Account</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: REPORT LOST / FOUND ITEM -->
+  <div class="modal-backdrop hidden" id="reportModal">
+    <div class="modal modal-lg glass-panel">
+      <div class="modal-head">
+        <div>
+          <h3 id="reportModalTitle">Report Lost Item</h3>
+          <p class="muted small-text">Agent 1 validates details while Agent 2 immediately scans for matching reports.</p>
+        </div>
+        <button class="icon-close" data-close-modal="reportModal">✕</button>
+      </div>
+
+      <div class="demo-prefill-bar">
+        <span class="demo-pill">DEMO MODE</span>
+        <span class="small-text muted">Live Hackathon Scenario Helpers:</span>
+        <button type="button" class="btn btn-xs btn-glass" id="prefillLostBackpackBtn">Prefill Lost Blue Backpack</button>
+        <button type="button" class="btn btn-xs btn-glass" id="prefillFoundBackpackBtn">Prefill Found Blue Backpack</button>
+      </div>
+
+      <form id="reportForm" class="stack-form">
+        <div class="type-toggle">
+          <label class="radio-pill">
+            <input type="radio" name="report_type" value="lost" checked />
+            <span>I Lost an Item</span>
+          </label>
+          <label class="radio-pill">
+            <input type="radio" name="report_type" value="found" />
+            <span>I Found an Item</span>
+          </label>
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="repItemName">Item Name *</label>
+            <input type="text" id="repItemName" name="item_name" required placeholder="e.g. Navy Blue Nike Backpack" />
+          </div>
+          <div class="field">
+            <label for="repCategory">Category *</label>
+            <select id="repCategory" name="category" required></select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="repBrandColor">Brand &amp; Primary Color</label>
+            <input type="text" id="repBrandColor" name="brand_color" placeholder="e.g. Navy Blue / Nike" />
+          </div>
+          <div class="field">
+            <label for="repDate">Date Lost / Found *</label>
+            <input type="date" id="repDate" name="event_date" required />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="repZone">Campus Zone *</label>
+            <select id="repZone" name="location_zone" required></select>
+          </div>
+          <div class="field">
+            <label for="repLocDetail">Exact Spot / Room</label>
+            <input type="text" id="repLocDetail" name="location_detail" placeholder="e.g. 2nd floor silent study table" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="repDescription">Detailed Description *</label>
+          <textarea id="repDescription" name="description" rows="3" required placeholder="Describe size, material, pockets, condition, and context..."></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="repUniqueFeatures">Unique Characteristics (Public Match Clues)</label>
+            <input type="text" id="repUniqueFeatures" name="unique_features" placeholder="e.g. Silver rocket keychain, small scratch on zipper" />
+          </div>
+          <div class="field">
+            <label for="repPrivateSecret">Private Verification Secret (Hidden from Public!)</label>
+            <input type="text" id="repPrivateSecret" name="private_secret" placeholder="e.g. Red Casio calculator &amp; Python sticker inside front pocket" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="repImage">Item Image (Optional — analyzed by Agent 2 Visual Detective)</label>
+          <div class="upload-box" id="uploadDropBox">
+            <input type="file" id="repImage" name="image" accept="image/*" />
+            <div id="uploadPreviewWrap" class="upload-preview hidden">
+              <img id="uploadPreviewImg" alt="Item preview" />
+              <span id="uploadFileName" class="small-text"></span>
+            </div>
+            <p id="uploadPlaceholder" class="muted small-text">Choose an image (PNG, JPG, WEBP up to 5 MB) — compressed automatically.</p>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full" id="submitReportBtn">Submit &amp; Dispatch AI Agents</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CASE FILE / DETAIL / VERIFICATION / HANDOVER -->
+  <div class="modal-backdrop hidden" id="caseModal">
+    <div class="modal modal-xl glass-panel">
+      <div class="modal-head">
+        <div>
+          <span class="case-badge" id="caseModalCode">CASE-FD-0001</span>
+          <h3 id="caseModalTitle">Digital Detective Case File</h3>
+        </div>
+        <button class="icon-close" data-close-modal="caseModal">✕</button>
+      </div>
+      <div id="caseModalBody"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: REPORT DETAIL -->
+  <div class="modal-backdrop hidden" id="reportDetailModal">
+    <div class="modal modal-lg glass-panel">
+      <div class="modal-head">
+        <h3 id="reportDetailTitle">Report Dossier</h3>
+        <button class="icon-close" data-close-modal="reportDetailModal">✕</button>
+      </div>
+      <div id="reportDetailBody"></div>
+    </div>
+  </div>
+
+  <!-- Global Loading Overlay & Toast Container -->
+  <div class="loading-overlay hidden" id="globalLoader">
+    <div class="loader-card glass-panel">
+      <div class="scanner-ring"></div>
+      <p id="loaderText">AI Detective Agents analyzing evidence...</p>
+    </div>
+  </div>
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="/static/js/app.js"></script>
+  <script src="/static/js/dashboard.js"></script>
+  <script src="/static/js/admin.js"></script>
+</body>
+</html>

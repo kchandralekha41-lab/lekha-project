@@ -1,0 +1,25 @@
+# Python & virtual environments
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Database & local secrets
+*.db
+*.sqlite
+*.sqlite3
+instance/
+.secret_key
+.env
+
+# Uploaded user files (demo images are auto-generated on first run)
+static/uploads/*
+!static/uploads/.gitkeep
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
